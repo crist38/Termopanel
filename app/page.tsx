@@ -12,6 +12,7 @@ import { Printer, Plus, Trash2, Cloud, ClipboardList, Triangle, ArrowUp, ArrowDo
 import { CORTE_IMPORT_KEY, GrupoCorte, PiezaCorte, CorteImport } from '@/lib/types/corte';
 import { guardarCotizacionEnOdoo, obtenerCotizacionParaEditar, actualizarCotizacionEnOdoo } from '@/app/actions/odoo';
 import { guardarCotizacionFirestore, esErrorSinSesion, esIdFirestore, leerAbonosOdoo, guardarAbonosOdoo } from '@/lib/cotizacionesFirestore';
+import { useEnlaceCrm, BannerCrm } from '@/components/EnlaceCrm';
 import { ClientSelector } from '@/components/ClientSelector';
 import { refsFueraDeNorma, confirmarFueraDeNorma } from '@/lib/utils/norma';
 import { Abono, MEDIOS_PAGO, nuevoAbono, leerAbonos, totalAbonado, abonosValidos, dibujarAbonosPDF } from '@/lib/abonos';
@@ -82,6 +83,13 @@ function CotizadorTermopanelContent() {
   const [isSyncingOdoo, setIsSyncingOdoo] = useState(false);
   const [sessionName, setSessionName] = useState<string>('');
   const router = useRouter();
+
+  // Enlace con el CRM del ERP: precarga el cliente cuando se abre desde una oportunidad
+  const enlaceCrm = useEnlaceCrm(editId, ({ cliente, rut, obra }) => {
+    if (cliente) setClientName(cliente);
+    if (rut) setClientRut(rut);
+    if (obra) setObra(obra);
+  });
 
   // Cargar configuración de precios
   useEffect(() => {
@@ -452,7 +460,7 @@ function CotizadorTermopanelContent() {
     if (!confirmarFueraDeNorma(refsFN())) return;
     setIsSyncingOdoo(true);
     try {
-      let odooRes: { exito: boolean; cotizacionId?: number; cotizacionName?: string; error?: string };
+      let odooRes: { exito: boolean; cotizacionId?: number; cotizacionName?: string; error?: string; id?: string };
       const isOdooId = editId && /^\d+$/.test(editId);
       if (isOdooId) {
         odooRes = await actualizarCotizacionEnOdoo({
@@ -510,6 +518,13 @@ function CotizadorTermopanelContent() {
       }
 
       if (odooRes.exito) {
+        // Enlaza la cotización a su oportunidad del CRM (o actualiza la ya enlazada)
+        const avisoCrm = await enlaceCrm.avisar({
+          tipo: 'termopaneles', ruta: '/',
+          referencia: enFirebase ? odooRes.id : (isOdooId ? editId : odooRes.cotizacionId),
+          numero: odooRes.cotizacionName, total: totalNeto, confirmada: isConfirm,
+        });
+        if (avisoCrm) alert(avisoCrm);
         if (avisoAbonos) alert(avisoAbonos.trim());
         if (enFirebase) {
           alert(`✅ Cotización ${odooRes.cotizacionName} guardada en Firebase (Odoo está suspendido). A continuación se descargará${isConfirm ? 'n los PDFs' : ' el Presupuesto PDF'}.`);
@@ -1086,6 +1101,7 @@ function CotizadorTermopanelContent() {
         </div>
       </header>
 
+      <BannerCrm oportunidadId={enlaceCrm.oportunidadId} onQuitar={enlaceCrm.quitar} />
       {showDraftBanner && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-sm animate-fade-in">
           <div className="flex gap-2.5">

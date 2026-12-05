@@ -8,6 +8,7 @@ import jsPDF from 'jspdf';
 import { Plus, Trash2, Cloud, ArrowLeft, BarChart2, Triangle, RotateCcw, Printer, Pencil } from 'lucide-react';
 import { guardarCotizacionEnOdoo, obtenerCotizacionParaEditar, actualizarCotizacionEnOdoo } from '@/app/actions/odoo';
 import { guardarCotizacionFirestore, esErrorSinSesion, esIdFirestore, firebaseConfigurado } from '@/lib/cotizacionesFirestore';
+import { useEnlaceCrm, BannerCrm } from '@/components/EnlaceCrm';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { ClientSelector } from '@/components/ClientSelector';
@@ -73,6 +74,13 @@ function ShapesCADCotizadorContent() {
   const [isSyncingOdoo, setIsSyncingOdoo] = useState(false);
   const [sessionName, setSessionName] = useState<string>('');
   const router = useRouter();
+
+  // Enlace con el CRM del ERP: precarga el cliente cuando se abre desde una oportunidad
+  const enlaceCrm = useEnlaceCrm(editId, ({ cliente, rut, obra }) => {
+    if (cliente) setClientName(cliente);
+    if (rut) setClientRut(rut);
+    if (obra) setObra(obra);
+  });
 
   // Load config
   useEffect(() => {
@@ -477,7 +485,7 @@ function ShapesCADCotizadorContent() {
     if (!confirmarFueraDeNorma(refsFN())) return;
     setIsSyncingOdoo(true);
     try {
-      let odooRes: { exito: boolean; cotizacionName?: string; error?: string };
+      let odooRes: { exito: boolean; cotizacionId?: number; cotizacionName?: string; error?: string; id?: string };
       const isOdooId = editId && /^\d+$/.test(editId);
       if (isOdooId) {
         odooRes = await actualizarCotizacionEnOdoo({
@@ -521,6 +529,13 @@ function ShapesCADCotizadorContent() {
       }
 
       if (odooRes.exito) {
+        // Enlaza la cotización a su oportunidad del CRM (o actualiza la ya enlazada)
+        const avisoCrm = await enlaceCrm.avisar({
+          tipo: 'formas', ruta: '/formas',
+          referencia: enFirebase ? odooRes.id : (isOdooId ? editId : odooRes.cotizacionId),
+          numero: odooRes.cotizacionName, total: totalNeto, confirmada: isConfirm,
+        });
+        if (avisoCrm) alert(avisoCrm);
         if (enFirebase) {
           alert(`✅ Cotización ${odooRes.cotizacionName} guardada en Firebase (Odoo está suspendido). A continuación se descargará${isConfirm ? 'n los PDFs' : ' el Presupuesto PDF'}.`);
         } else if (isOdooId) {
@@ -1280,6 +1295,7 @@ function ShapesCADCotizadorContent() {
         </div>
       </header>
 
+      <BannerCrm oportunidadId={enlaceCrm.oportunidadId} onQuitar={enlaceCrm.quitar} />
       {showDraftBanner && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-sm animate-fade-in">
           <div className="flex gap-2.5">

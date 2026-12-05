@@ -213,3 +213,17 @@ Las obras completas (ventanas de PVC o de aluminio con sus termopaneles incluido
 ---
 
 Desarrollado para optimizar tiempos de respuesta y brindar cotizaciones profesionales en terreno. 🚀
+
+
+## 🔗 Enlace con el CRM del ERP
+
+El CRM del ERP propio ([crist38/erp](https://github.com/crist38/erp)) abre el cotizador desde cada oportunidad con `?crm=<id>&cliente=...&rut=...&obra=...`. El cotizador precarga el cliente, muestra un aviso arriba y, al guardar (en Odoo o en Firebase), manda la cotización al ERP: número, total neto, si quedó confirmada y el enlace para editarla. Las ediciones posteriores también se avisan y el ERP las reconoce por su referencia. Funciona en Termopaneles, Corte Vidrio Monolítico y Formas.
+
+Variables (servidor):
+
+```env
+ERP_URL="https://erp.tu-empresa.cl"
+ERP_INTEGRACION_TOKEN="el_mismo_valor_que_INTEGRACION_COTIZADOR_TOKEN_en_el_ERP"
+```
+
+Sin estas variables el cotizador funciona igual que antes y no avisa nada.
