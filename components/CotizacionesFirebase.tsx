@@ -17,8 +17,12 @@ const TIPO: Record<CotizacionFirestore['coleccion'], string> = {
   presupuestos_formas: 'Formas',
 };
 
+/** Minúsculas y sin tildes, para comparar búsquedas. */
+const normalizar = (t: string) =>
+  t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
 /** Cotizaciones guardadas en Firebase mientras Odoo está suspendido. */
-export function CotizacionesFirebase() {
+export function CotizacionesFirebase({ busqueda = '' }: { busqueda?: string }) {
   const router = useRouter();
   const [cotizaciones, setCotizaciones] = useState<CotizacionFirestore[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -40,8 +44,14 @@ export function CotizacionesFirebase() {
 
   if (!firebaseConfigurado()) return null;
 
-  const activas = cotizaciones.filter((c) => !c.eliminada);
-  const eliminadas = cotizaciones.filter((c) => c.eliminada);
+  const termino = normalizar(busqueda);
+  const coincide = (c: CotizacionFirestore) =>
+    !termino ||
+    [c.budgetName, c.clientName, c.obra].some((v) => v && normalizar(String(v)).includes(termino));
+
+  const totalActivas = cotizaciones.filter((c) => !c.eliminada).length;
+  const activas = cotizaciones.filter((c) => !c.eliminada && coincide(c));
+  const eliminadas = cotizaciones.filter((c) => c.eliminada && coincide(c));
 
   const editar = (c: CotizacionFirestore) => router.push(`${RUTAS[c.coleccion]}?editId=${c.id}`);
 
@@ -146,7 +156,11 @@ export function CotizacionesFirebase() {
         <span className="flex items-center gap-2 text-xs font-semibold text-slate-700">
           <Cloud size={14} className="text-amber-600" />
           Guardadas en Firebase (Odoo suspendido)
-          {!cargando && <span className="text-slate-400 font-normal">· {activas.length}</span>}
+          {!cargando && (
+            <span className="text-slate-400 font-normal">
+              · {termino ? `${activas.length} de ${totalActivas}` : totalActivas}
+            </span>
+          )}
         </span>
         {abierto ? <ChevronUp size={14} className="text-slate-400" /> : <ChevronDown size={14} className="text-slate-400" />}
       </button>
@@ -160,7 +174,11 @@ export function CotizacionesFirebase() {
           )}
           {error && <p className="px-4 py-2 text-xs text-red-600">{error}</p>}
           {!cargando && !error && activas.length === 0 && (
-            <p className="px-4 py-2 text-xs text-slate-400">Aún no hay cotizaciones guardadas en Firebase.</p>
+            <p className="px-4 py-2 text-xs text-slate-400">
+              {termino && totalActivas > 0
+                ? `Ninguna cotización coincide con "${busqueda.trim()}".`
+                : 'Aún no hay cotizaciones guardadas en Firebase.'}
+            </p>
           )}
           {activas.map(fila)}
 
