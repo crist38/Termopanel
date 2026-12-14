@@ -3,9 +3,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  limit,
-  orderBy,
-  query,
   runTransaction,
   serverTimestamp,
   setDoc,
@@ -123,6 +120,7 @@ export async function guardarCotizacionFirestore(
 export interface CotizacionFirestore {
   id: string;
   coleccion: ColeccionCotizacion;
+  budgetNumber?: number;
   budgetName: string;
   clientName: string;
   obra?: string;
@@ -159,18 +157,23 @@ export async function marcarEliminadaFirestore(
   }
 }
 
-/** Últimas cotizaciones guardadas en Firestore, de las tres colecciones, más recientes primero. */
-export async function listarCotizacionesFirestore(porColeccion = 30): Promise<CotizacionFirestore[]> {
+/**
+ * Todas las cotizaciones guardadas en Firestore, de las tres colecciones, más recientes primero.
+ * Se leen completas (sin límite ni orderBy): orderBy('createdAt') dejaría fuera los documentos
+ * que no tengan ese campo. Se ordenan aquí.
+ */
+export async function listarCotizacionesFirestore(): Promise<CotizacionFirestore[]> {
   if (!firebaseConfigurado()) return [];
   const colecciones = Object.keys(PREFIJOS) as ColeccionCotizacion[];
   const resultados = await Promise.all(
     colecciones.map(async (coleccion) => {
-      const snap = await getDocs(query(collection(db, coleccion), orderBy('createdAt', 'desc'), limit(porColeccion)));
+      const snap = await getDocs(collection(db, coleccion));
       return snap.docs.map((d) => {
         const data = d.data();
         return {
           id: d.id,
           coleccion,
+          budgetNumber: Number(data.budgetNumber) || 0,
           budgetName: data.budgetName || 'Sin número',
           clientName: data.clientName || '',
           obra: data.obra,
@@ -185,7 +188,13 @@ export async function listarCotizacionesFirestore(porColeccion = 30): Promise<Co
       });
     })
   );
-  return resultados.flat().sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+  return resultados
+    .flat()
+    .sort(
+      (a, b) =>
+        (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0) ||
+        (b.budgetNumber ?? 0) - (a.budgetNumber ?? 0)
+    );
 }
 
 /**
