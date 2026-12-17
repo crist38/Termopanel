@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Settings, Layers, Square, FileText, Triangle, BarChart2, Menu, X, Hammer, LifeBuoy } from 'lucide-react';
+import { cerrarSesion } from '@/app/actions/usuarios';
+import { Settings, Layers, Square, FileText, Triangle, BarChart2, Menu, X, Hammer, LifeBuoy, LogOut, User } from 'lucide-react';
 
-export function Navbar() {
+export function Navbar({ usuario }: { usuario: { nombre: string; rol: 'admin' | 'usuario' } | null }) {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  const navItems = [
+  const todos = [
     { href: '/', label: 'Termopaneles', icon: Layers },
     { href: '/monolitico', label: 'Corte Vidrio Monolítico', icon: Square },
     { href: '/formas', label: 'Formas', icon: Triangle },
@@ -19,6 +20,24 @@ export function Navbar() {
     { href: '/reports', label: 'Reportes', icon: BarChart2 },
     { href: '/admin/config', label: 'Configuración', icon: Settings },
   ];
+  // Sin sesión (pantalla de login) no se muestra el menú; Configuración solo para administradores
+  const navItems = !usuario ? [] : todos.filter((i) => i.href !== '/admin/config' || usuario.rol === 'admin');
+
+  const salir = usuario && (
+    <form action={cerrarSesion} className="flex items-center gap-2 shrink-0">
+      <span className="flex items-center gap-1 text-sm text-white/90 capitalize">
+        <User size={15} />
+        {usuario.nombre}
+      </span>
+      <button
+        type="submit"
+        className="flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium text-white/80 bg-white/10 hover:bg-[#8f6b88] hover:text-white"
+      >
+        <LogOut size={14} />
+        Salir
+      </button>
+    </form>
+  );
 
   return (
     <nav className="bg-[#7a5973] text-white shadow-md sticky top-0 z-50">
@@ -29,6 +48,8 @@ export function Navbar() {
               <img src="/logo-texto.png" alt="PRO WINDOWS" className="h-7 sm:h-8 object-contain bg-white/95 px-2 py-1 rounded shadow-sm" />
             </div>
             
+            {/* Usuario y salir en móvil */}
+            <div className="xl:hidden ml-auto mr-2">{salir}</div>
             {/* Botón menú hamburguesa en móvil */}
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -62,11 +83,12 @@ export function Navbar() {
                 </Link>
               );
             })}
+            <div className="ml-3 pl-3 border-l border-white/20">{salir}</div>
           </div>
         </div>
 
         {/* Barra de pestañas con desplazamiento horizontal en móvil */}
-        <div className="xl:hidden overflow-x-auto scrollbar-none border-t border-white/10 py-2 -mx-4 px-4 flex items-center gap-2 whitespace-nowrap">
+        {navItems.length > 0 && <div className="xl:hidden overflow-x-auto scrollbar-none border-t border-white/10 py-2 -mx-4 px-4 flex items-center gap-2 whitespace-nowrap">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href;
@@ -85,7 +107,7 @@ export function Navbar() {
               </Link>
             );
           })}
-        </div>
+        </div>}
       </div>
 
       {/* Menú desplegable vertical en móvil */}

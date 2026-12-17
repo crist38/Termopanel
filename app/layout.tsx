@@ -5,12 +5,14 @@ export const metadata = {
 
 import Script from 'next/script'
 import { Navbar } from './components/Navbar'
+import { getUsuario } from './actions/usuarios'
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const usuario = await getUsuario()
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
@@ -27,7 +29,7 @@ export default function RootLayout({
         `}} />
       </head>
       <body suppressHydrationWarning className="bg-slate-50 min-h-screen">
-        <Navbar />
+        <Navbar usuario={usuario ? { nombre: usuario.nombre, rol: usuario.rol } : null} />
         {children}
       </body>
     </html>
