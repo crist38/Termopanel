@@ -13,7 +13,8 @@ import { db } from '@/lib/firebase';
 import { ClientSelector } from '@/components/ClientSelector';
 import { refsFueraDeNorma, confirmarFueraDeNorma } from '@/lib/utils/norma';
 import { drawShapeInPdf } from '@/lib/utils/pdf-figuras';
-import { dibujarPalillaje, palillajeDeItem, piePalillaje } from '@/lib/utils/palillaje-ot';
+import { palillajeDeItem, piePalillaje, textoPalillaje } from '@/lib/utils/palillaje-ot';
+import { FichaOT, dibujarFichasEnDosColumnas, dibujarTotalOT } from '@/lib/utils/ot-formas-pdf';
 
 type ShapeType = 'triangulo' | 'trapecio' | 'arco' | 'medio_arco' | 'circulo' | 'personalizada';
 
@@ -747,11 +748,8 @@ function ShapesCADCotizadorContent() {
     const finalName = overrideName || budgetName;
     if (items.length === 0) return;
     const pdf = new jsPDF();
-    const totalM2 = items.reduce((acc, item) => {
-      const calc = calcularItem(item);
-      return acc + calc.metrosCuadrados;
-    }, 0);
     const totalUnidades = items.reduce((acc, item) => acc + item.cantidad, 0);
+    const totalM2 = items.reduce((acc, item) => acc + calcularItem(item).metrosCuadrados * item.cantidad, 0);
 
     let logoBase64: string | null = null;
     try {
@@ -767,262 +765,103 @@ function ShapesCADCotizadorContent() {
       console.error("Error al cargar el logo en el PDF", e);
     }
 
-    // PAGE 1: CORTE VIDRIO
-    if (logoBase64) pdf.addImage(logoBase64, 'PNG', 14, 10, 18, 18);
-    pdf.setFontSize(18);
-    pdf.setFont("helvetica", "bold");
-    pdf.setTextColor(0, 0, 0);
-    pdf.text("ORDEN DE TRABAJO", 105, 20, { align: "center" });
-    pdf.setFontSize(13);
-    pdf.setTextColor(80, 80, 80);
-    pdf.text("Taller Corte Vidrio (Formas)", 105, 28, { align: "center" });
-    pdf.setTextColor(0, 0, 0);
-
-    pdf.setFontSize(9);
-    pdf.setFont("helvetica", "normal");
-    pdf.setTextColor(100, 100, 100);
-    pdf.text(`Ref: ${finalName}`, 196, 13, { align: "right" });
-    pdf.text(`Fecha: ${new Date().toLocaleDateString('es-CL')}`, 196, 20, { align: "right" });
-    pdf.text(`Cliente: ${clientName}`, 196, 27, { align: "right" });
-    let topHeaderOffset = 38;
-    let rightY = 27;
-    if (clientRut.trim()) {
-      pdf.text(`RUT: ${clientRut.trim()}`, 196, 34, { align: "right" });
-      rightY = 34;
-      topHeaderOffset = 44;
-    }
-    if (obra.trim()) {
-      pdf.text(`Obra: ${obra.trim()}`, 196, rightY + 7, { align: "right" });
-      rightY += 7;
-      topHeaderOffset = rightY + 10;
-    }
-    pdf.setTextColor(0, 0, 0);
-
-    pdf.setDrawColor(200, 200, 200);
-    pdf.line(14, topHeaderOffset, 196, topHeaderOffset);
-
-    let yPos = topHeaderOffset + 10;
-    pdf.setFillColor(51, 65, 85);
-    pdf.rect(14, yPos - 6, 182, 9, 'F');
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(9);
-    pdf.text("Ref", 17, yPos);
-    pdf.text("Ancho (mm)", 36, yPos);
-    pdf.text("Alto (mm)", 58, yPos);
-    pdf.text("Cant.", 77, yPos);
-    pdf.text("Cristal 1", 89, yPos);
-    pdf.text("Cant.", 138, yPos);
-    pdf.text("Cristal 2", 150, yPos);
-    pdf.setTextColor(0, 0, 0);
-    pdf.setFont("helvetica", "normal");
-
-    yPos += 8;
-
-    items.forEach((item, index) => {
-      const labelVal = item.label || `V${index + 1}`;
-      const splitLabel = pdf.splitTextToSize(labelVal, 28);
-      
-      let extrasText = "Forma: ";
-      const med: NonNullable<TermopanelItem['medidasFigura']> = item.medidasFigura || { a: 0, b: 0 };
-      if (item.tipoFigura === 'triangulo') extrasText += `Triángulo (Base:${med.a}, Alt:${med.b})`;
-      if (item.tipoFigura === 'trapecio') extrasText += `Trapecio (Ancho:${med.a}, Alt.Izq:${med.b1}, Alt.Der:${med.b2})`;
-      if (item.tipoFigura === 'arco') extrasText += `Arco (Ancho:${med.a}, Alt.Base:${med.b}, R:${med.r || Math.round(med.a / 2)})`;
-      if (item.tipoFigura === 'medio_arco') extrasText += `Medio Arco (Ancho:${med.a}, Alt.Recta:${med.b}, Alt.Total:${med.b1})`;
-      if (item.tipoFigura === 'circulo') extrasText += `Círculo (Diámetro:${med.a})`;
-      if (item.tipoFigura === 'rectangulo') extrasText += `Rectángulo (Ancho:${med.a}, Alt:${med.b})`;
-      if (item.tipoFigura === 'personalizada') extrasText += describirFormaLibre(med.puntos);
-
-      const rowHeight = 24; // Aumentado de 14 a 24 para dar espacio a la figura
-
-      if (yPos + rowHeight > 275) {
-        pdf.addPage();
-        yPos = 20;
-        pdf.setFillColor(51, 65, 85);
-        pdf.rect(14, yPos - 6, 182, 9, 'F');
-        pdf.setTextColor(255, 255, 255);
-        pdf.text("Ref", 17, yPos);
-        pdf.text("Ancho (mm)", 36, yPos);
-        pdf.text("Alto (mm)", 58, yPos);
-        pdf.text("Cant.", 77, yPos);
-        pdf.text("Cristal 1", 89, yPos);
-        pdf.text("Cant.", 138, yPos);
-        pdf.text("Cristal 2", 150, yPos);
-        pdf.setTextColor(0, 0, 0);
-        yPos += 8;
-      }
-
-      if (index % 2 === 0) {
-        pdf.setFillColor(248, 250, 252);
-        pdf.rect(14, yPos - 5, 182, rowHeight, 'F');
-      }
+    // Encabezado completo (primera hoja de cada taller); devuelve la Y donde empiezan las fichas
+    const dibujarEncabezado = (taller: string) => {
+      if (logoBase64) pdf.addImage(logoBase64, 'PNG', 14, 10, 18, 18);
+      pdf.setFontSize(18);
+      pdf.setFont("helvetica", "bold");
+      pdf.setTextColor(0, 0, 0);
+      pdf.text("ORDEN DE TRABAJO", 105, 20, { align: "center" });
+      pdf.setFontSize(13);
+      pdf.setTextColor(80, 80, 80);
+      pdf.text(taller, 105, 28, { align: "center" });
 
       pdf.setFontSize(9);
-      pdf.text(splitLabel, 17, yPos);
-      pdf.setFont("helvetica", "bold");
-      pdf.text(`${item.ancho}`, 36, yPos);
-      pdf.text(`${item.alto}`, 58, yPos);
       pdf.setFont("helvetica", "normal");
-      pdf.text(`${item.cantidad}`, 79, yPos);
-      pdf.text(`${item.cristal1.tipo} ${item.cristal1.espesor}mm`, 89, yPos);
-      pdf.text(`${item.cantidad}`, 140, yPos);
-      pdf.text(`${item.cristal2.tipo} ${item.cristal2.espesor}mm`, 150, yPos);
-
-      // Dibujar la forma en la derecha de la fila
-      drawShapeInPdf(
-        pdf,
-        item.tipoFigura || 'rectangulo',
-        172,
-        yPos - 3,
-        20,
-        15,
-        item.medidasFigura || { a: item.ancho, b: item.alto }
-      );
-
-      pdf.setFontSize(8);
-      pdf.setTextColor(194, 65, 12); // Amber-700
-      pdf.text(extrasText, 89, yPos + 6); // Desplazado a la izquierda
+      pdf.setTextColor(100, 100, 100);
+      const datos = [
+        `Ref: ${finalName}`,
+        `Fecha: ${new Date().toLocaleDateString('es-CL')}`,
+        `Cliente: ${clientName}`,
+        ...(clientRut.trim() ? [`RUT: ${clientRut.trim()}`] : []),
+        ...(obra.trim() ? [`Obra: ${obra.trim()}`] : []),
+      ];
+      datos.forEach((d, i) => pdf.text(d, 196, 13 + i * 7, { align: "right" }));
       pdf.setTextColor(0, 0, 0);
+      const yLinea = Math.max(34, 13 + (datos.length - 1) * 7 + 4);
+      pdf.setDrawColor(200, 200, 200);
+      pdf.setLineWidth(0.2);
+      pdf.line(14, yLinea, 196, yLinea);
+      return yLinea + 6;
+    };
 
-      yPos += rowHeight;
+    // Encabezado corto para las hojas siguientes del mismo taller
+    const nuevaPagina = (taller: string) => () => {
+      pdf.addPage();
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(10);
+      pdf.setTextColor(0, 0, 0);
+      pdf.text(`ORDEN DE TRABAJO · ${taller}`, 14, 14);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(9);
+      pdf.setTextColor(100, 100, 100);
+      pdf.text(`Ref: ${finalName}   ·   Cliente: ${clientName}`, 196, 14, { align: "right" });
+      pdf.setTextColor(0, 0, 0);
+      pdf.setDrawColor(200, 200, 200);
+      pdf.line(14, 17, 196, 17);
+      return 22;
+    };
+
+    const ref = (item: TermopanelItem, i: number) => item.label || `V${i + 1}`;
+    const cristal = (c: TermopanelItem['cristal1']) => `${c.tipo} ${c.espesor} mm`;
+
+    // HOJA 1: CORTE VIDRIO — una ficha por pieza con los vidrios a cortar
+    const tallerCorte = "Taller Corte Vidrio (Formas)";
+    const fichasCorte: FichaOT[] = items.map((item, i) => {
+      const mismos = item.cristal1.tipo === item.cristal2.tipo && item.cristal1.espesor === item.cristal2.espesor;
+      return {
+        encabezado: "VIDRIO",
+        tipo: ref(item, i),
+        filas: mismos
+          ? [{ descripcion: `Vidrio ${cristal(item.cristal1)}`, uds: item.cantidad * 2 }]
+          : [
+              { descripcion: `Cristal 1: ${cristal(item.cristal1)}`, uds: item.cantidad },
+              { descripcion: `Cristal 2: ${cristal(item.cristal2)}`, uds: item.cantidad },
+            ],
+        notas: item.pulido ? [{ texto: "PULIDO DE CANTOS", color: [180, 83, 9] }] : [],
+        figura: item,
+      };
     });
+    let yPos = dibujarFichasEnDosColumnas(pdf, fichasCorte, dibujarEncabezado(tallerCorte), nuevaPagina(tallerCorte));
+    dibujarTotalOT(pdf, `Total vidrios: ${totalUnidades * 2} uds.   |   Total m² de vidrios: ${(totalM2 * 2).toFixed(2)} m²`, yPos, nuevaPagina(tallerCorte));
 
-    pdf.line(14, yPos, 196, yPos);
-    yPos += 8;
-    pdf.setFont("helvetica", "bold");
-    pdf.text(`Total termopaneles: ${totalUnidades}   |   Total a cortar: ${totalM2.toFixed(2)} m²`, 14, yPos);
-    
-    // PAGE 2: TERMOPANELES
+    // HOJA 2: TERMOPANELES — una ficha por termopanel a armar
+    const tallerTermo = "Taller Termopaneles (Formas)";
     pdf.addPage();
-    if (logoBase64) pdf.addImage(logoBase64, 'PNG', 14, 10, 18, 18);
-    pdf.setFontSize(18);
-    pdf.setFont("helvetica", "bold");
-    pdf.setTextColor(0, 0, 0);
-    pdf.text("ORDEN DE TRABAJO", 105, 20, { align: "center" });
-    pdf.setFontSize(13);
-    pdf.setTextColor(80, 80, 80);
-    pdf.text("Taller Termopaneles (Formas)", 105, 28, { align: "center" });
-    pdf.setTextColor(0, 0, 0);
-
-    pdf.setFontSize(9);
-    pdf.setFont("helvetica", "normal");
-    pdf.setTextColor(100, 100, 100);
-    pdf.text(`Ref: ${finalName}`, 196, 13, { align: "right" });
-    pdf.text(`Fecha: ${new Date().toLocaleDateString('es-CL')}`, 196, 20, { align: "right" });
-    pdf.text(`Cliente: ${clientName}`, 196, 27, { align: "right" });
-    topHeaderOffset = 38;
-    let rightYArmado = 27;
-    if (clientRut.trim()) {
-      pdf.text(`RUT: ${clientRut.trim()}`, 196, 34, { align: "right" });
-      rightYArmado = 34;
-      topHeaderOffset = 44;
-    }
-    if (obra.trim()) {
-      pdf.text(`Obra: ${obra.trim()}`, 196, rightYArmado + 7, { align: "right" });
-      rightYArmado += 7;
-      topHeaderOffset = rightYArmado + 10;
-    }
-    pdf.setTextColor(0, 0, 0);
-
-    pdf.line(14, topHeaderOffset, 196, topHeaderOffset);
-
-    yPos = topHeaderOffset + 10;
-    pdf.setFillColor(15, 118, 110);
-    pdf.rect(14, yPos - 6, 182, 9, 'F');
-    pdf.setTextColor(255, 255, 255);
-    pdf.text("Ref", 17, yPos);
-    pdf.text("Cant.", 38, yPos);
-    pdf.text("Ancho", 48, yPos);
-    pdf.text("Alto", 61, yPos);
-    pdf.text("Cristal 1", 74, yPos);
-    pdf.text("Cristal 2", 107, yPos);
-    pdf.text("Sep.", 140, yPos);
-    pdf.text("Color Sep.", 152, yPos);
-    pdf.text("Dibujo", 174, yPos);
-    pdf.setTextColor(0, 0, 0);
-
-    yPos += 8;
-
-    items.forEach((item, index) => {
-      const labelVal = item.label || `V${index + 1}`;
-      const splitLabel = pdf.splitTextToSize(labelVal, 28);
-      
-      let extrasText = "Forma: ";
-      const med: NonNullable<TermopanelItem['medidasFigura']> = item.medidasFigura || { a: 0, b: 0 };
-      if (item.tipoFigura === 'triangulo') extrasText += `Triángulo (Base:${med.a}, Alt:${med.b})`;
-      if (item.tipoFigura === 'trapecio') extrasText += `Trapecio (Ancho:${med.a}, Alt.Izq:${med.b1}, Alt.Der:${med.b2})`;
-      if (item.tipoFigura === 'arco') extrasText += `Arco (Ancho:${med.a}, Alt.Base:${med.b}, R:${med.r || Math.round(med.a / 2)})`;
-      if (item.tipoFigura === 'medio_arco') extrasText += `Medio Arco (Ancho:${med.a}, Alt.Recta:${med.b}, Alt.Total:${med.b1})`;
-      if (item.tipoFigura === 'circulo') extrasText += `Círculo (Diámetro:${med.a})`;
-      if (item.tipoFigura === 'rectangulo') extrasText += `Rectángulo (Ancho:${med.a}, Alt:${med.b})`;
-      if (item.tipoFigura === 'personalizada') extrasText += describirFormaLibre(med.puntos);
-
-      const rowHeight = 24; // Aumentado de 14 a 24 para dar espacio a la figura
-
-      if (yPos + rowHeight > 275) {
-        pdf.addPage();
-        yPos = 20;
-        pdf.setFillColor(15, 118, 110);
-        pdf.rect(14, yPos - 6, 182, 9, 'F');
-        pdf.setTextColor(255, 255, 255);
-        pdf.text("Ref", 17, yPos);
-        pdf.text("Cant.", 38, yPos);
-        pdf.text("Ancho", 48, yPos);
-        pdf.text("Alto", 61, yPos);
-        pdf.text("Cristal 1", 74, yPos);
-        pdf.text("Cristal 2", 107, yPos);
-        pdf.text("Sep.", 140, yPos);
-        pdf.text("Color Sep.", 152, yPos);
-        pdf.text("Dibujo", 174, yPos);
-        pdf.setTextColor(0, 0, 0);
-        yPos += 8;
-      }
-
-      if (index % 2 === 0) {
-        pdf.setFillColor(240, 253, 250);
-        pdf.rect(14, yPos - 5, 182, rowHeight, 'F');
-      }
-
-      pdf.setFontSize(9);
-      pdf.text(splitLabel, 17, yPos);
-      pdf.text(`${item.cantidad}`, 38, yPos);
-      pdf.setFont("helvetica", "bold");
-      pdf.text(`${item.ancho}`, 48, yPos);
-      pdf.text(`${item.alto}`, 61, yPos);
-      pdf.setFont("helvetica", "normal");
-      pdf.text(`${item.cristal1.tipo} ${item.cristal1.espesor}mm`, 74, yPos);
-      pdf.text(`${item.cristal2.tipo} ${item.cristal2.espesor}mm`, 107, yPos);
-      pdf.setFont("helvetica", "bold");
-      pdf.text(`${item.separador.espesor}`, 140, yPos);
-      pdf.text(`${item.separador.color}`, 152, yPos);
-      pdf.setFont("helvetica", "normal");
-
-      // Dibujar la forma en la derecha de la fila
-      drawShapeInPdf(
-        pdf,
-        item.tipoFigura || 'rectangulo',
-        172,
-        yPos - 3,
-        20,
-        15,
-        item.medidasFigura || { a: item.ancho, b: item.alto }
-      );
-
-      pdf.setFontSize(8);
-      pdf.setTextColor(13, 148, 136); // Teal-600
-      pdf.text(extrasText, 74, yPos + 6); // Desplazado a la izquierda
-      pdf.setTextColor(0, 0, 0);
-
-      const palillaje = palillajeDeItem(item);
-      if (palillaje) dibujarPalillaje(pdf, palillaje, 74, yPos + 10.5);
-
-      yPos += rowHeight;
+    const fichasTermo: FichaOT[] = items.map((item, i) => {
+      const tipos = item.cristal1.tipo === item.cristal2.tipo ? item.cristal1.tipo : `${item.cristal1.tipo} / ${item.cristal2.tipo}`;
+      const notas: NonNullable<FichaOT['notas']> = [];
+      const pal = palillajeDeItem(item);
+      if (pal) notas.push({ texto: textoPalillaje(pal), color: [180, 83, 9] });
+      if (item.micropersiana) notas.push({ texto: "CON MICROPERSIANA", color: [180, 83, 9] });
+      return {
+        encabezado: "TERMOPANEL",
+        tipo: ref(item, i),
+        filas: [{
+          descripcion: `Termopanel ${item.cristal1.espesor}+${item.separador.espesor}+${item.cristal2.espesor} ${tipos} · Separador ${item.separador.color}`,
+          uds: item.cantidad,
+        }],
+        notas,
+        figura: item,
+      };
     });
-
-    pdf.line(14, yPos, 196, yPos);
-    yPos += 8;
-    pdf.setFont("helvetica", "bold");
-    pdf.text(`Total termopaneles: ${totalUnidades}   |   Total a armar: ${totalM2.toFixed(2)} m²${piePalillaje(items.map(i => ({ cantidad: i.cantidad, palillaje: palillajeDeItem(i) })))}`, 14, yPos);
+    yPos = dibujarFichasEnDosColumnas(pdf, fichasTermo, dibujarEncabezado(tallerTermo), nuevaPagina(tallerTermo));
+    dibujarTotalOT(
+      pdf,
+      `Total termopaneles: ${totalUnidades}   |   Total m²: ${totalM2.toFixed(2)} m²${piePalillaje(items.map(i => ({ cantidad: i.cantidad, palillaje: palillajeDeItem(i) })))}`,
+      yPos,
+      nuevaPagina(tallerTermo)
+    );
 
     const sanitizedClientName = clientName ? clientName.trim().replace(/[^a-zA-Z0-9_-]/g, '_') : 'Sin_Cliente';
     pdf.save(`Ordenes_Trabajo_CAD_${finalName}_${sanitizedClientName}.pdf`);
