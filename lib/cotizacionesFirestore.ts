@@ -197,6 +197,29 @@ export async function listarCotizacionesFirestore(): Promise<CotizacionFirestore
     );
 }
 
+/** Una cotización completa de Firestore (con sus items), o null si no existe */
+export async function leerCotizacionFirestore(
+  coleccion: ColeccionCotizacion,
+  id: string
+): Promise<(DatosCotizacion & { id: string; coleccion: ColeccionCotizacion; budgetName: string }) | null> {
+  if (!firebaseConfigurado()) return null;
+  const snap = await getDoc(doc(db, coleccion, id));
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  return {
+    id: snap.id,
+    coleccion,
+    budgetName: data.budgetName || 'Sin número',
+    clientId: data.clientId,
+    clientName: data.clientName || '',
+    clientRut: data.clientRut,
+    obra: data.obra,
+    fechaEntrega: data.fechaEntrega,
+    items: Array.isArray(data.items) ? data.items : [],
+    totalNeto: Number(data.totalNeto) || 0,
+  };
+}
+
 /**
  * Abonos de cotizaciones que viven en Odoo. Odoo no tiene dónde guardarlos,
  * así que se guardan en Firestore en `abonos_odoo/{id de la orden}`.

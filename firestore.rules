@@ -44,6 +44,28 @@ service cloud.firestore {
         && request.resource.data.abonos is list;
     }
 
+    // PDF del optimizador de corte (pautas y etiquetas): lib/corte/pdfsFirestore.ts
+    // El archivo va en trozos binarios en la subcolección partes (no hay Firebase Storage).
+    match /pdfs_corte/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.tipo in ['pautas', 'etiquetas']
+        && request.resource.data.bytes is int
+        && request.resource.data.bytes > 0
+        && request.resource.data.partes is int
+        && request.resource.data.partes >= 1
+        && request.resource.data.partes <= 10;
+
+      match /partes/{n} {
+        allow read: if true;
+        allow create, update: if n.matches('^[0-9]$')
+          && request.resource.data.keys().hasOnly(['n', 'data'])
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 1000000;
+      }
+    }
+
     // Correlativos: solo pueden avanzar de a uno
     match /contadores/{coleccion} {
       allow read: if true;
