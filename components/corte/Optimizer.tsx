@@ -34,9 +34,8 @@ type Referencia = {
     obra?: string;
     coleccion?: string;
     cotizacionId?: string;
-    /** Grupo de cristal importado, ej: "Incoloro_4_1" */
+    /** Grupo de cristal importado, ej: "Incoloro_4" */
     grupo?: string;
-    cristalNum?: 1 | 2;
 };
 
 type Project = {
@@ -379,9 +378,12 @@ function ImportPanel({ corteImport, onImport, onDismiss }: {
                                 <div className="flex items-center gap-2 w-full">
                                     {selected === g.key && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
                                     <span className="font-semibold text-white text-sm">{nombreGrupo(g)}</span>
-                                    <span className="ml-auto text-[10px] text-cyan-400 font-mono bg-cyan-500/10 px-1.5 py-0.5 rounded">
-                                        C{g.cristalNum}
-                                    </span>
+                                    {!!g.cristales?.length && (
+                                        <span className="ml-auto text-[10px] text-cyan-400 font-mono bg-cyan-500/10 px-1.5 py-0.5 rounded"
+                                            title={g.cristales.length > 1 ? "Cristal 1 y cristal 2 de los termopaneles" : `Cristal ${g.cristales[0]} de los termopaneles`}>
+                                            {g.cristales.map(c => `C${c}`).join("+")}
+                                        </span>
+                                    )}
                                 </div>
                                 <span className="text-slate-400 text-xs mt-1">
                                     {g.piezas.length} ref&nbsp;·&nbsp;{g.totalPiezas} piezas&nbsp;·&nbsp;{m2(g.piezas.reduce((s, p) => s + p.w * p.h * p.quantity, 0))} m²
@@ -550,7 +552,6 @@ function PdfsGuardadosSection({ referencia, version }: { referencia: Referencia;
                                 <span className="flex-1 min-w-0">
                                     <span className="block text-sm truncate">
                                         {p.tipo === "etiquetas" ? "Etiquetas" : "Pautas"}{p.vidrio ? ` · ${p.vidrio}` : ""}
-                                        {p.grupo?.match(/_([12])$/) ? ` (C${p.grupo.slice(-1)})` : ""}
                                         {!cotizacionId && p.budgetName ? ` · ${p.budgetName}` : ""}
                                     </span>
                                     <span className="block text-[11px] text-slate-400 truncate">
@@ -914,7 +915,6 @@ export function Optimizer() {
             coleccion: corteImport.origen?.coleccion,
             cotizacionId: corteImport.origen?.cotizacionId,
             grupo: grupo.key,
-            cristalNum: grupo.cristalNum,
         });
         setEstadoFirebase(null);
         cerrarImport();
@@ -1025,8 +1025,7 @@ export function Optimizer() {
         };
         const doc = tipo === "pautas" ? generarPdfPautas(datos) : generarPdfEtiquetas(datos);
         const base = tipo === "pautas" ? "pautas_vidrio" : "etiquetas_vidrio";
-        const cristal = referencia.cristalNum ? `C${referencia.cristalNum}` : "";
-        const nombre = [base, referencia.budgetName, vidrio.trim(), cristal].filter(Boolean).map(s => slug(String(s))).join("_") + ".pdf";
+        const nombre = [base, referencia.budgetName, vidrio.trim()].filter(Boolean).map(s => slug(String(s))).join("_") + ".pdf";
         doc.save(nombre);
 
         if (!firebaseConfigurado() || !guardarEnFirebase) return;
@@ -1069,7 +1068,7 @@ export function Optimizer() {
                                 {referencia.budgetName ? `${referencia.budgetName} · ` : ""}{referencia.clientName}
                             </div>
                             <div className="text-xs text-cyan-700/80 dark:text-cyan-300/80 truncate">
-                                {[referencia.obra, vidrio, referencia.cristalNum && `Cristal ${referencia.cristalNum}`].filter(Boolean).join(" · ")}
+                                {[referencia.obra, vidrio].filter(Boolean).join(" · ")}
                                 {referencia.cotizacionId ? " · los PDF quedan asociados a este presupuesto" : ""}
                             </div>
                         </div>

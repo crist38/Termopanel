@@ -12,12 +12,17 @@ export interface PiezaCorte {
   quantity: number; // Cantidad
 }
 
-/** Grupo de piezas del mismo tipo y espesor de cristal */
+/**
+ * Grupo de piezas del mismo tipo y espesor de cristal. El cristal 1 y el
+ * cristal 2 de los termopaneles van juntos si son del mismo vidrio, porque se
+ * cortan de la misma plancha.
+ */
 export interface GrupoCorte {
-  key: string;       // Clave unica ej: "Incoloro_4_1"
+  key: string;       // Clave unica ej: "Incoloro_4"
   tipo: string;      // Tipo de vidrio ej: "Incoloro"
   espesor: number;   // Espesor en mm ej: 4
-  cristalNum: 1 | 2; // Si es cristal 1 o cristal 2 del termopanel
+  /** Cristales de los termopaneles que aporta el grupo; vacío en monolítico */
+  cristales: (1 | 2)[];
   piezas: PiezaCorte[];
   totalPiezas: number;  // Suma total considerando quantities
 }

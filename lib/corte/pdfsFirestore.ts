@@ -39,7 +39,7 @@ export interface DatosPdfGuardado {
   clientName?: string;
   obra?: string;
   vidrio?: string;
-  /** Grupo de cristal del presupuesto, ej: "Incoloro_4_1" (cristal 1 de los termopaneles) */
+  /** Grupo de cristal del presupuesto, ej: "Incoloro_4" */
   grupo?: string;
   planchas?: number;
   piezas?: number;
@@ -56,8 +56,7 @@ export interface PdfGuardado extends DatosPdfGuardado {
 
 /**
  * Id estable para un PDF de un grupo de cristal de un presupuesto: al volver a
- * exportarlo se reemplaza. `grupo` es la clave del grupo (ej: "Incoloro_4_1"), que
- * distingue el cristal 1 del cristal 2 aunque sean del mismo vidrio.
+ * exportarlo se reemplaza. `grupo` es la clave del grupo (ej: "Incoloro_4").
  */
 export function idPdfCorte(tipo: TipoPdfCorte, cotizacionId: string, grupo: string): string {
   const g = grupo.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'vidrio';
