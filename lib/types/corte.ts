@@ -22,12 +22,23 @@ export interface GrupoCorte {
   totalPiezas: number;  // Suma total considerando quantities
 }
 
+/** Presupuesto de Firebase del que salen las piezas (para asociarle los PDF) */
+export interface OrigenCorte {
+  coleccion: string;     // ej: "presupuestos_termopaneles"
+  cotizacionId: string;  // id del documento en Firestore
+  budgetName: string;    // ej: "TP-0046"
+}
+
 /** Payload completo que se guarda en localStorage para importar al optimizador */
 export interface CorteImport {
   clientName: string;
   obra?: string;
   grupos: GrupoCorte[];
   timestamp: number;
+  /** Solo si las piezas vienen de un presupuesto guardado en Firebase */
+  origen?: OrigenCorte;
+  /** Nombre del presupuesto aunque no esté en Firebase (ej: número de Odoo) */
+  budgetName?: string;
 }
 
 export const CORTE_IMPORT_KEY = 'corte_items_import';

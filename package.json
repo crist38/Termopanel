@@ -28,6 +28,7 @@
     "react-dom": "^19.2.6",
     "tailwind-merge": "^3.6.0",
     "transbank-sdk": "^6.1.1",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "unpdf": "^2.2.3"
   }
 }

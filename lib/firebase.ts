@@ -1,6 +1,6 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
 
@@ -20,3 +20,11 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
+
+// Desarrollo y pruebas: NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST="127.0.0.1:8080" usa el emulador de Firestore
+const emulador = process.env.NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST;
+if (emulador && !(globalThis as any).__firestoreEmulador) {
+    const [host, port] = emulador.split(':');
+    connectFirestoreEmulator(db, host, Number(port) || 8080);
+    (globalThis as any).__firestoreEmulador = true;
+}

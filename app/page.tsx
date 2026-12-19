@@ -9,7 +9,8 @@ import { getTermopanelConfig, TermopanelConfig, getPrecioSeparadorPorMl, PRECIOS
 import { useSearchParams, useRouter } from 'next/navigation';
 import jsPDF from 'jspdf';
 import { Printer, Plus, Trash2, Cloud, ClipboardList, Triangle, ArrowUp, ArrowDown, ArrowUpDown, Scissors, Wallet } from 'lucide-react';
-import { CORTE_IMPORT_KEY, GrupoCorte, PiezaCorte, CorteImport } from '@/lib/types/corte';
+import { CORTE_IMPORT_KEY, CorteImport } from '@/lib/types/corte';
+import { gruposDeCorte } from '@/lib/corte/grupos';
 import { guardarCotizacionEnOdoo, obtenerCotizacionParaEditar, actualizarCotizacionEnOdoo } from '@/app/actions/odoo';
 import { guardarCotizacionFirestore, esErrorSinSesion, esIdFirestore, leerAbonosOdoo, guardarAbonosOdoo } from '@/lib/cotizacionesFirestore';
 import { ClientSelector } from '@/components/ClientSelector';
@@ -408,33 +409,16 @@ function CotizadorTermopanelContent() {
       return;
     }
 
-    const gruposMap = new Map<string, GrupoCorte>();
-
-    validItems.forEach(item => {
-      const label = item.label || item.id;
-
-      const k1 = `${item.cristal1.tipo}_${item.cristal1.espesor}_1`;
-      if (!gruposMap.has(k1)) {
-        gruposMap.set(k1, { key: k1, tipo: item.cristal1.tipo, espesor: item.cristal1.espesor, cristalNum: 1, piezas: [], totalPiezas: 0 });
-      }
-      const g1 = gruposMap.get(k1)!;
-      g1.piezas.push({ id: `${item.id}_c1`, label, w: item.ancho, h: item.alto, quantity: item.cantidad });
-      g1.totalPiezas += item.cantidad;
-
-      const k2 = `${item.cristal2.tipo}_${item.cristal2.espesor}_2`;
-      if (!gruposMap.has(k2)) {
-        gruposMap.set(k2, { key: k2, tipo: item.cristal2.tipo, espesor: item.cristal2.espesor, cristalNum: 2, piezas: [], totalPiezas: 0 });
-      }
-      const g2 = gruposMap.get(k2)!;
-      g2.piezas.push({ id: `${item.id}_c2`, label, w: item.ancho, h: item.alto, quantity: item.cantidad });
-      g2.totalPiezas += item.cantidad;
-    });
-
     const payload: CorteImport = {
       clientName,
       obra,
-      grupos: Array.from(gruposMap.values()),
+      grupos: gruposDeCorte(validItems),
       timestamp: Date.now(),
+      budgetName: budgetName !== 'Borrador' ? budgetName : undefined,
+      // Si la cotización está en Firebase, los PDF de corte quedan asociados a ella
+      origen: esIdFirestore(editId)
+        ? { coleccion: 'presupuestos_termopaneles', cotizacionId: editId, budgetName }
+        : undefined,
     };
 
     localStorage.setItem(CORTE_IMPORT_KEY, JSON.stringify(payload));

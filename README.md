@@ -13,7 +13,7 @@ Aplicación web de PRO WINDOWS para cotizar, vender y fabricar termopaneles y cr
 * **Fabricación de Obras (`/fabricacion`)**: Lista las ventas de Odoo con la etiqueta **Taller PVC** o **Taller de Aluminio** (obras completas donde el termopanel ya está cobrado) y permite adjuntarles las medidas de los termopaneles, enviarlas a fabricación e imprimir las órdenes de taller, sin crear una venta nueva ni tocar precios.
 * **Cotizaciones (`/cotizaciones`)**: Listado de las ventas creadas desde la app, con búsqueda, filtro por estado, detalle, edición, cancelación, confirmación con creación de órdenes de taller y reimpresión de PDF.
 * **Reportes (`/reports`)**: Ingresos, volumen de producción por taller, mano de obra, insumos y componentes utilizados, ranking de clientes y detalle de ventas confirmadas.
-* **Planchas a Cortar (`/corte`)**: Optimizador que recibe las medidas del cotizador y distribuye los cristales en planchas.
+* **Planchas a Cortar (`/corte`)**: Optimizador GlassOpt v1.2 (de [plancha-vidrios](https://github.com/crist38/plancha-vidrios), rama `feat/opciones-cutlist`). Recibe las medidas del cotizador, de un presupuesto guardado en Firebase o de una Orden de Trabajo en PDF, y distribuye los cristales en planchas con holgura de corte, despunte, giro de piezas, retazos en stock, secuencia de cortes numerada y aviso de piezas que no caben. Exporta las pautas y las etiquetas en PDF y las guarda en Firebase, asociadas al presupuesto.
 * **Configuración (`/admin/config`)**: Precios de cristales, espesores y colores de separador, matriz de precios de separadores y parámetros de costos e insumos.
 * **PDF con logo**: Presupuesto para el cliente y órdenes de trabajo para Taller Corte Vidrio y Taller Termopaneles, con el dibujo de las figuras.
 * **Borrador automático**: Los cotizadores guardan la cotización en curso en el navegador y ofrecen recuperarla.
@@ -88,6 +88,8 @@ Aplicación web de PRO WINDOWS para cotizar, vender y fabricar termopaneles y cr
 
 6. **Firebase (opcional)**
    Proyecto: `cotizador-termopaneles` (Firestore en `southamerica-west1`). Las reglas están en `firestore.rules`; para publicarlas: `npx firebase-tools deploy --only firestore:rules`.
+   Los PDF de corte (pautas y etiquetas) se guardan en Firestore, en `pdfs_corte/{id}` con el archivo en trozos de hasta 900 KB en `pdfs_corte/{id}/partes/{n}` (el proyecto no usa Firebase Storage). Al volver a exportar el PDF de un mismo presupuesto y cristal se reemplaza.
+   Para desarrollar contra el emulador: `NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST="127.0.0.1:8080"`.
 
 7. **Levantar el servidor de desarrollo**
    ```bash
